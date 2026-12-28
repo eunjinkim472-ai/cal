@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>사역 달력</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f5f4ef">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="사역 달력">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+html, body { margin: 0; height: 100%; background: #f5f4ef; color: #22211f; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
+body { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+iframe { display: block; width: 100%; height: 100%; border: 0; }
+form, #load { box-sizing: border-box; max-width: 360px; margin: 0 auto; padding: 22vh 24px 0; line-height: 1.6; }
+#load { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
+h1 { margin: 0 0 4px; font-size: 24px; }
+label { display: block; margin-bottom: 20px; }
+input, button { box-sizing: border-box; width: 100%; height: 52px; border-radius: 12px; font: inherit; font-size: 18px; }
+input { border: 1px solid #8a877e; background: #fff; color: inherit; padding: 0 16px; }
+button { margin-top: 12px; border: 0; background: #3f6b50; color: #fff; font-weight: 700; }
+button:disabled { opacity: .6; }
+#msg { min-height: 1.6em; margin: 12px 0 0; color: #b03a2e; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<form id="f" hidden>
+  <h1>사역 달력</h1>
+  <label for="p">나들목꿈꾸는교회 사역자와 운영위원용입니다. 안내받은 암호를 넣어 주세요.</label>
+  <input id="p" type="text" inputmode="numeric" autocomplete="off" required>
+  <button>열기</button>
+  <p id="msg" role="alert"></p>
+</form>
+<p id="load" hidden>사역 달력을 불러오는 중…</p>
+<script>
+/* 사역 달력의 짧은 주소용 껍데기. 이 파일은 공개되므로 암호, 키, 일정을 절대 적지 않는다.
+   암호는 서버(일정 사이트 코드/Code.gs)가 확인하고, 맞으면 받은 열쇠만 이 기기에 남긴다. */
+var EXEC = 'https://script.google.com/macros/s/AKfycbyW7j-M9v_3ryfqxsf5cRO6Kx8v7H4PlXCM2QUdb6sqpKP9Vuch2RlKnJlBxVXLaYxWQQ/exec';
+var FROM = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
+var KEY = 'cal-key';
+var $ = function (id) { return document.getElementById(id); };
+function store(v) { try { if (v === '') localStorage.removeItem(KEY); else if (v) localStorage.setItem(KEY, v); return localStorage.getItem(KEY); } catch (e) { return null; } }
+function ask(msg) {
+  document.querySelectorAll('iframe').forEach(function (x) { x.remove(); });
+  $('load').hidden = true; $('f').hidden = false; $('msg').textContent = msg || ''; $('p').focus();
+}
+function open_(k) {
+  $('f').hidden = true; $('load').hidden = false;
+  var f = document.createElement('iframe');
+  f.src = EXEC + '?app=1&k=' + encodeURIComponent(k); f.title = '사역 달력';
+  f.onload = function () { $('load').hidden = true; };
+  document.body.appendChild(f);
+}
+$('f').onsubmit = function (e) {
+  e.preventDefault();
+  var b = document.querySelector('button'); b.disabled = true; $('msg').textContent = '';
+  fetch(EXEC, { method: 'POST', body: $('p').value.trim() }).then(function (r) { return r.json(); }).then(function (r) {
+    if (r.k) { store(r.k); $('p').value = ''; open_(r.k); }
+    else ask(r.wait ? '여러 번 틀려 잠시 막아 두었습니다. 10분 뒤에 다시 해 주세요.' : '암호가 맞지 않습니다. 다시 확인해 주세요.');
+  }).catch(function () { ask('연결하지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.'); })
+    .then(function () { b.disabled = false; });
+};
+addEventListener('message', function (e) {
+  if (FROM.test(e.origin) && e.data && e.data.calBad) { store(''); ask('암호가 바뀌었습니다. 새 암호를 넣어 주세요.'); }
+});
+var k = store();
+if (k) open_(k); else ask();
+</script>
+</body>
+</html>
